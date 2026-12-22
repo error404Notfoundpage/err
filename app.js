@@ -3,7 +3,7 @@
    · 첫 화면: 순수 크롬 스타일 '404 Not Found' 오류 페이지. 404 숫자를 더블클릭하면
      비밀번호 칸이 조용히 나타나고, 맞으면 book2025.enc(AES-256-GCM)를 메모리에서만 복호화한다.
      비밀번호는 코드에 두지 않는다. 틀리면 '코드를 확인해 주세요'만 작게 표시.
-   · 잠그기(상단 바 오른쪽) · 10분 무조작 자동 잠금 · 탭 숨김(visibilitychange) 잠금 →
+   · 잠그기(상단 바 오른쪽) · 2분 무조작 자동 잠금 · 탭 숨김(visibilitychange) 잠금 →
      BOOK.doc·페이지 캐시·DOM을 모두 비우고 제목·파비콘·404 화면으로 즉시 복귀.
    · 흔적 없음: localStorage·IndexedDB·쿠키·서버 동기화를 쓰지 않는다. 회독 기록도 이 탭 메모리에만 둔다.
    · 상단 바: 서재 · 목차 · (과목·PART / 쪽수) · [이 PART 기출 N →] · 1/2쪽 · − 100% + 맞춤
@@ -404,15 +404,15 @@
     $('#nfUnlock').hidden = true; nfOpen = false;
     gateMsg(''); setProgress(null, null); gateBusy(false);
     const i0 = $('#pw'); if (i0) i0.value = '';
-    console.log('[app] locked · memory cleared' + (reason === 'auto' ? ' (idle 10min)' : reason === 'hidden' ? ' (tab hidden)' : ''));
+    console.log('[app] locked · memory cleared' + (reason === 'auto' ? ' (idle 2min)' : reason === 'hidden' ? ' (tab hidden)' : ''));
   }
 
-  /* ─────────────────── 10분 무조작 자동 잠금 ─────────────────── */
-  /* 잠금을 푼 뒤 10분 동안 마우스·터치·키보드·스크롤 움직임이 없으면 잠그기(lockNow)를 스스로 실행한다.
+  /* ─────────────────── 2분 무조작 자동 잠금 ─────────────────── */
+  /* 잠금을 푼 뒤 2분 동안 마우스·터치·키보드·스크롤 움직임이 없으면 잠그기(lockNow)를 스스로 실행한다.
      - 이벤트는 초당 1회만 타이머를 다시 걸도록 스로틀링한다(움직임 자체는 매번 기록).
      - 브라우저가 백그라운드 탭의 setTimeout을 늦추므로 실제 시각(lastActiveAt)으로 다시 판정하고,
        탭이 숨으면(visibilitychange) 바로 잠근다. */
-  const IDLE_LOCK_MS = 600000;
+  const IDLE_LOCK_MS = 120000;
   const ACTIVITY_EVENTS = ['mousemove', 'mousedown', 'pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll'];
   let lastActiveAt = 0;
   let idleTimer = null;
