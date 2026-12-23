@@ -12,8 +12,8 @@
    · 상단 바: 서재 · 목차 · (과목·PART / 쪽수) · [이 PART 기출 N →] · 1/2쪽 · − 100% + 맞춤
                · 유튜브(같이 보기) · ⛶ 전체화면 · 오답노트 · 설정 · 잠그기
    · 서재: 6과목 카드(종이교재 쪽수·회독 진행률) + 소현쌤 기출 99문제
-   · 이론(PDF): book2025.enc(207쪽)를 PDF.js로 1·2쪽 펼침 — 양옆 반투명 원형 ‹ / › · 확대·축소·맞춤
-               · 유튜브 같이 보기 칸(폭 드래그) · 오른쪽 고정 목차 패널(현재 PART 카드 + 6과목 단일 아코디언)
+   · 이론(PDF): book2025.enc(207쪽)를 PDF.js로 기본 1쪽 보기(2쪽 버튼으로 펼침 전환) — 양옆 반투명 원형 ‹ / › · 확대·축소·맞춤
+               · 유튜브 같이 보기 칸(기본 66vw 최대 확대 · 드래그 25~74vw · 영상 아래 목차는 기본 접힘) · 오른쪽 고정 목차 패널(현재 PART 카드 + 6과목 단일 아코디언)
    · 유튜브 같이 보기: '이론 강의' ↔ '소현쌤 기출풀이' 전환 + 현재 과목·PART 타임스탬프 자동 연동
    · 소현쌤 기출풀이: 회로이론 99문제(198장 WebP 원본 캡처, 오타 0%) 2단 컴팩트 카드
    · 오답노트 · 설정(테마·기본 쪽 보기·잠그기)
@@ -164,8 +164,8 @@
     problem: null,
     subject: 'circuit',
     theme: 'paper',
-    prefSpread: 2,
-    spread: 2,
+    prefSpread: 1,
+    spread: 1,
     zoom: 1,
     filters: {},
     wrongFilter: 'tx',
@@ -177,7 +177,7 @@
   let tocPick = null;       // 직접 고른 과목(단일 아코디언)
   let tocHereKey = '';
   let tocScroll = 0;
-  let ytTocOpen = true;
+  let ytTocOpen = false;   // 영상 아래 목차는 기본 접힘(영상 최대 확대) · 상단 목차 버튼으로 열기
   let toastTimer = null;
 
   /* ───────────────────────── PDF (2025 원본 · book2025.enc 암호화 내장) ───────────────────────── */
@@ -369,7 +369,7 @@
     const pages = BOOK.pages || TOC.total || 207;
     const p = Number(o.p);
     if (Number.isInteger(p) && p >= 1 && p <= pages) out.p = p;
-    out.sp = (Number(o.sp) === 1) ? 1 : 2;          // 1 또는 2만
+    out.sp = (Number(o.sp) === 2) ? 2 : 1;          // 1 또는 2만 (없거나 무효면 기본 1쪽)
     const sid = Number(o.sid);
     if (Number.isInteger(sid) && sid >= 0 && sid < SUBJECTS.length) out.sid = sid;
     const pt = Number(o.pt);
@@ -384,7 +384,7 @@
   }
   function buildSnap() {
     const pages = BOOK.pages || TOC.total || 207;
-    const snap = { v: S.view, p: clamp(Math.round(Number(S.page) || 1), 1, pages), sp: S.spread === 1 ? 1 : 2 };
+    const snap = { v: S.view, p: clamp(Math.round(Number(S.page) || 1), 1, pages), sp: S.prefSpread === 2 ? 2 : 1 };
     let sidId = S.subject;
     if (S.view === 'read') sidId = subjectOfPage(S.page) || S.subject;
     else if (S.view === 'quiz' && S.part) sidId = S.part.split('#')[0];
@@ -413,7 +413,7 @@
     const pages = BOOK.pages || TOC.total || 207;
     if (snap.sid != null && SUBJ_ORDER[snap.sid]) S.subject = SUBJ_ORDER[snap.sid];
     if (snap.p != null) S.page = clamp(snap.p, 1, pages);
-    S.prefSpread = snap.sp;
+    S.prefSpread = snap.sp;   // 스냅샷에 명시적 sp: 2가 있을 때만 2쪽, 없으면 1쪽
     S.spread = spreadFor(S.prefSpread, stageWidth());
     if (snap.v === 'read' && BOOK.doc) {
       S.view = 'read';
@@ -453,7 +453,7 @@
     ytOverride = null;
     /* 보던 위치(이론 쪽수 · 기출 문제) 이어보기 — 유효한 스냅샷이 있으면 그 화면으로 바로 복귀 */
     const back = restoreFromSnap();
-    if (!back) { S.view = 'read'; S.page = clamp(S.page, 1, BOOK.pages); }   // 처음이면 p.1–2 이론 화면
+    if (!back) { S.view = 'read'; S.page = clamp(S.page, 1, BOOK.pages); S.prefSpread = 1; S.spread = 1; }   // 처음이면 p.1 1쪽 이론 화면
     startIdleWatch();          // ON이므로 무조작 타이머 시작(2분)
     render();
     if (back && back.focusQ) {
@@ -492,8 +492,8 @@
     ytOn = false; shownYtSrc = ''; ytOverride = null;
     marks = {}; views = {}; revealed = {}; partMap = {};
     S.view = 'lib'; S.page = 1; S.part = null; S.problem = null; S.filters = {}; S.zoom = 1;
-    S.prefSpread = 2; S.wrongFilter = 'tx'; S.subject = 'circuit'; S.theme = 'paper';
-    S.tocPanelOpen = true; ytTocOpen = true;
+    S.prefSpread = 1; S.spread = 1; S.wrongFilter = 'tx'; S.subject = 'circuit'; S.theme = 'paper';
+    S.tocPanelOpen = true; ytTocOpen = false;
     for (const k of Object.keys(mem)) delete mem[k];
     document.documentElement.classList.remove('dark');   // 잠금 화면은 항상 평범한 흰 404 페이지
     $('#gate').hidden = false;
@@ -725,8 +725,16 @@
     S.spread = eff;
     paintSpreadSeg();
     if (eff !== S.prefSpread) toast(`교재 폭이 좁아 지금은 ${eff}쪽으로 보여요 · 창을 넓히거나 영상 칸을 줄이면 ${S.prefSpread}쪽으로 돌아갑니다`);
-    if (S.view === 'read' && BOOK.doc) { updateSideNav(); paintSpread(); }
+    if (S.view === 'read' && BOOK.doc) {
+      const bp = $('#barPg');
+      if (bp && !bp.hidden) {
+        const vp = visiblePages().filter(n => n <= BOOK.pages);
+        bp.textContent = vp.length > 1 ? `p.${vp[0]}–${vp[vp.length - 1]} / ${BOOK.pages}` : `p.${vp[0] || S.page} / ${BOOK.pages}`;
+      }
+      updateSideNav(); paintSpread();
+    }
     if (S.view === 'set') render();
+    if (unlocked) saveSnap();   // 1쪽/2쪽 선택을 바로 '_st'에 저장
   }
   function updateSideNav() {
     const sp = $('#sidePrev'), sn = $('#sideNext');
@@ -857,7 +865,8 @@
   let ytOn = false;
   let ytKind = sGet('yt_kind', ''); if (ytKind !== 'theory' && ytKind !== 'cbt') ytKind = '';
   let ytMode = sGet('yt_mode', 'auto') === 'manual' ? 'manual' : 'auto';
-  let ytPct = parseFloat(sGet('yt_w', '')); if (!(ytPct >= 25 && ytPct <= 60)) ytPct = 55;
+  const YT_DEF = 66, YT_MIN = 25, YT_MAX = 74;   // 유튜브 최대 확대 기본 66vw · 드래그 25~74vw · 더블클릭 리셋 66vw
+  let ytPct = parseFloat(sGet('yt_w', '')); if (!(ytPct >= YT_MIN && ytPct <= YT_MAX)) ytPct = YT_DEF;
   let ytOverride = null;       // 문제 시작/풀이 시작으로 지정한 영상·시각
   let shownYtSrc = '';
   let mountedAt = 0;
@@ -1750,9 +1759,9 @@
       if (unlocked && autoLock) idleRecheck();
     });
 
-    /* 영상 칸 경계선 끌기: 25~60% */
+    /* 영상 칸 경계선 끌기: 25~74% (기본·더블클릭 리셋 66%) */
     const grip = $('#ytGrip');
-    function setW(v) { ytPct = clamp(v, 25, 60); document.documentElement.style.setProperty('--ytw', ytPct + 'vw'); }
+    function setW(v) { ytPct = clamp(v, YT_MIN, YT_MAX); document.documentElement.style.setProperty('--ytw', ytPct + 'vw'); }
     function endDrag() {
       if (!grip.classList.contains('drag')) return;
       grip.classList.remove('drag'); document.body.classList.remove('yt-drag');
@@ -1767,7 +1776,7 @@
     grip.addEventListener('pointermove', e => { if (grip.classList.contains('drag')) setW((window.innerWidth - e.clientX) / window.innerWidth * 100); });
     grip.addEventListener('pointerup', endDrag);
     grip.addEventListener('pointercancel', endDrag);
-    grip.addEventListener('dblclick', () => { setW(55); sSet('yt_w', '55'); if (S.view === 'read' && BOOK.doc) { if (syncSpread(true)) render(); else paintSpread(); } });
+    grip.addEventListener('dblclick', () => { setW(YT_DEF); sSet('yt_w', String(YT_DEF)); if (S.view === 'read' && BOOK.doc) { if (syncSpread(true)) render(); else paintSpread(); } });
 
     window.addEventListener('resize', () => {
       clearTimeout(rzTimer);
@@ -1783,15 +1792,16 @@
 
   /* ───────────────────────── 시작 ───────────────────────── */
   async function boot() {
-    /* 이 탭 메모리에서만 시작한다(저장소 없음) — 항상 종이 테마·2쪽 펼침 기본값 */
+    /* 이 탭 메모리에서만 시작한다(저장소 없음) — 항상 종이 테마·1쪽 보기 기본값 */
     S.theme = 'paper';
     document.documentElement.classList.remove('dark');
-    S.prefSpread = 2;
+    S.prefSpread = 1;
+    S.spread = 1;
     S.zoom = 1;
     S.page = 1;
     S.subject = 'circuit';
     S.tocPanelOpen = true;
-    ytTocOpen = true;
+    ytTocOpen = false;
     S.filters = {};
     S.wrongFilter = 'tx';
     autoLock = true;            // 처음 열었을 때는 무조건 ON

@@ -1,6 +1,6 @@
 /* 2025 전기기사 필기 치트키 · 영상 전자책 (ebook2027-pc 레이아웃 그대로)
    - 얇은 한 줄 상단 바 · 오른쪽 고정 목차 패널(6과목 단일 아코디언) · 유튜브 같이 보기 칸
-   - PDF 1·2쪽 펼침 + 양옆 반투명 원형 ‹ / › · 소현쌤 기출 2단 컴팩트 카드 · 오답노트
+   - PDF 기본 1쪽 보기(2쪽 펼침 버튼) + 양옆 반투명 원형 ‹ / › · 소현쌤 기출 2단 컴팩트 카드 · 오답노트
    - 첫 화면 404 Not Found 위장 잠금(404 더블클릭 → 비밀번호 칸) · 잠그기 · 자동잠금 ON/OFF(2분 무조작·탭 숨김) · 보던 위치 이어보기
    애플 화이트(배경 #F2F2F7 · 순백 카드) + 다크 모드 */
 
@@ -515,16 +515,17 @@ a{color:inherit}
 
 /* ── 유튜브 같이 보기: 왼쪽 교재 · 오른쪽 영상 칸(위: 영상 / 아래: 목차) ── */
 .ytpane{
-  position:fixed;top:var(--hdr);right:0;bottom:0;width:var(--ytw,55vw);z-index:30;
+  position:fixed;top:var(--hdr);right:0;bottom:0;width:var(--ytw,66vw);z-index:30;
   display:flex;flex-direction:column;gap:0;padding:0;background:var(--card);border-left:1px solid var(--line);overflow:hidden
 }
-body.yt-on #stage{margin-right:var(--ytw,55vw)}
-.ytgrip{position:fixed;top:var(--hdr);bottom:0;right:calc(var(--ytw,55vw) - 5px);width:10px;z-index:31;cursor:col-resize;touch-action:none}
+body.yt-on #stage{margin-right:var(--ytw,66vw)}
+body.yt-on .sheet{padding:6px 10px}
+.ytgrip{position:fixed;top:var(--hdr);bottom:0;right:calc(var(--ytw,66vw) - 5px);width:10px;z-index:31;cursor:col-resize;touch-action:none}
 .ytgrip::after{content:'';position:absolute;left:3px;top:calc(50% - 28px);width:4px;height:56px;border-radius:4px;background:var(--mut);opacity:.6}
 .ytgrip:hover::after,.ytgrip.drag::after{background:var(--coral);opacity:1}
 body.yt-drag{user-select:none;cursor:col-resize}
 body.yt-drag .ytbox iframe{pointer-events:none}
-.yt-top{flex:0 0 auto;display:flex;flex-direction:column;gap:8px;padding:12px 12px 11px;min-height:0}
+.yt-top{flex:0 0 auto;display:flex;flex-direction:column;gap:6px;padding:8px 8px 8px;min-height:0}
 .yt-bar{display:flex;align-items:center;gap:6px;min-width:0}
 .yt-auto{
   flex:1 1 auto;min-width:0;font-size:11.5px;font-weight:800;letter-spacing:-.02em;color:var(--coral2);
@@ -553,7 +554,9 @@ body.yt-drag .ytbox iframe{pointer-events:none}
 .ytpane form{display:flex;gap:6px}
 .ytpane input{flex:1;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--paper);color:var(--ink);font:inherit;font-size:13px}
 .ytpane .btn{flex:0 0 auto}
-.ytbox{aspect-ratio:16/9;flex:0 0 auto;max-height:52vh;background:#000;border-radius:10px;overflow:hidden;display:grid;place-items:center;color:#bbb;font-size:13px;text-align:center;padding:0 10px}
+/* 영상 상자: 가로폭을 꽉 채우고 16:9 비율 유지 · 창이 낮으면 높이에 맞춰 가로폭도 줄여 비율을 지킨다 */
+.ytbox{aspect-ratio:16/9;flex:0 0 auto;width:100%;max-width:calc((100vh - var(--hdr) - 132px) * 16 / 9);margin:0 auto;background:#000;border-radius:10px;overflow:hidden;display:grid;place-items:center;color:#bbb;font-size:13px;text-align:center;padding:0 10px}
+.ytbox:has(iframe){padding:0}
 .ytbox iframe{width:100%;height:100%;border:0;display:block;padding:0}
 .yt-links-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;min-height:18px}
 .ytpane a{color:var(--coral2);font-size:12.5px;font-weight:700;text-decoration:none}
@@ -568,7 +571,7 @@ body.yt-drag .ytbox iframe{pointer-events:none}
 .yttoc .rtoc-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
 .yttoc .rtoc-head{padding-top:9px}
 .yttoc .rtoc-cur{display:none}
-.ytpane:has(#ytToc:not([hidden])) .ytbox{max-height:max(180px,min(52vh,calc(100vh - 470px)))}
+.ytpane:has(#ytToc:not([hidden])) .ytbox{max-width:calc((100vh - var(--hdr) - 392px) * 16 / 9)}
 @media (max-height:760px){.yttoc .rtoc-head{padding-top:4px;padding-bottom:4px}}
 
 /* ── 전체화면: 바·책·목차 패널이 화면 끝까지 깨지지 않게 ── */
@@ -641,7 +644,7 @@ html:fullscreen body,html:-webkit-full-screen body{height:100%}
   .ytpane{left:0;width:100vw;z-index:80}
   body.yt-on #stage{margin-right:0}
   .ytgrip{display:none!important}
-  .ytbox{max-height:46vh}
+  .ytbox{max-width:100%}
   .pdfstage{padding:16px 12px}
   .sheet-card{padding:16px 14px 40px}
   .set-row{gap:8px}
