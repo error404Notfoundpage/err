@@ -3,9 +3,12 @@
    · 첫 화면: 순수 크롬 스타일 '404 Not Found' 오류 페이지. 404 숫자를 더블클릭하면
      비밀번호 칸이 조용히 나타나고, 맞으면 book2025.enc(AES-256-GCM)를 메모리에서만 복호화한다.
      비밀번호는 코드에 두지 않는다. 틀리면 '코드를 확인해 주세요'만 작게 표시.
-   · 잠그기(상단 바 오른쪽) · 2분 무조작 자동 잠금 · 탭 숨김(visibilitychange) 잠금 →
+   · 잠그기(상단 바 오른쪽) · 자동잠금 ON/OFF 토글 · 2분 무조작 자동 잠금 · 탭 숨김(visibilitychange) 잠금 →
      BOOK.doc·페이지 캐시·DOM을 모두 비우고 제목·파비콘·404 화면으로 즉시 복귀.
-   · 흔적 없음: localStorage·IndexedDB·쿠키·서버 동기화를 쓰지 않는다. 회독 기록도 이 탭 메모리에만 둔다.
+     자동잠금은 열 때마다·잠금을 다시 풀 때마다 무조건 ON으로 시작하고 어디에도 저장하지 않는다(OFF면 2분 타이머·탭 숨김 잠금 중지, 수동 잠그기는 항상 동작).
+   · 보던 위치 이어보기: 이론 쪽수·기출 문제 등 최소 위치만 숫자·짧은 코드 스냅샷(v·p·sp·sid·pt·q·qm)으로
+     메모리 변수와 중립 localStorage 키 '_st'에 둔다(한글·식별 문자열 없음). 잠금을 풀면 그 위치로 바로 복귀.
+     회독 기록·복호화 PDF·페이지 캐시는 여전히 이 탭 메모리에만 두고 잠그면 비운다. IndexedDB·쿠키·서버 동기화 없음.
    · 상단 바: 서재 · 목차 · (과목·PART / 쪽수) · [이 PART 기출 N →] · 1/2쪽 · − 100% + 맞춤
                · 유튜브(같이 보기) · ⛶ 전체화면 · 오답노트 · 설정 · 잠그기
    · 서재: 6과목 카드(종이교재 쪽수·회독 진행률) + 소현쌤 기출 99문제
@@ -44,7 +47,8 @@
     return `https://www.youtube.com/embed/${vid}?${q.toString()}`;
   }
 
-  /* ── 저장소: 공용 PC에 흔적을 남기지 않는다 — 이 탭 메모리에만 둔다 (localStorage·IndexedDB 없음) ── */
+  /* ── 저장소: 회독 기록·PDF는 이 탭 메모리에만 둔다(IndexedDB·쿠키·서버 동기화 없음).
+        localStorage에는 보던 위치 스냅샷 '_st'(숫자·짧은 코드 JSON) 하나만 둔다. ── */
   const mem = Object.create(null);
   const sGet = (k, d) => (k in mem ? mem[k] : d);
   const sSet = (k, v) => { mem[k] = String(v); };
@@ -351,18 +355,110 @@
     }
   }
 
+  /* ── 보던 위치 스냅샷(이어보기) ──
+     숫자·짧은 코드만 담는다: v(뷰) · p(이론 쪽수) · sp(1/2쪽) · sid(과목 인덱스 0..5) · pt(PART 번호) · q(문제 번호) · qm(p 문제 / s 풀이).
+     회독 기록·복호화 PDF·페이지 캐시와 별개로 위치만 메모리 변수(lastSnap)와 중립 키 '_st'에 둔다. */
+  const ST_KEY = '_st';
+  const ST_VIEWS = ['lib', 'read', 'quiz', 'wrong', 'set'];
+  let lastSnap = null;      // 메모리 변수 — 잠그기로 지워지지 않는다
+
+  function cleanSnap(o) {
+    if (!o || typeof o !== 'object') return null;
+    if (ST_VIEWS.indexOf(o.v) < 0) return null;
+    const out = { v: o.v };
+    const pages = BOOK.pages || TOC.total || 207;
+    const p = Number(o.p);
+    if (Number.isInteger(p) && p >= 1 && p <= pages) out.p = p;
+    out.sp = (Number(o.sp) === 1) ? 1 : 2;          // 1 또는 2만
+    const sid = Number(o.sid);
+    if (Number.isInteger(sid) && sid >= 0 && sid < SUBJECTS.length) out.sid = sid;
+    const pt = Number(o.pt);
+    if (Number.isInteger(pt) && pt >= 0 && pt <= 99) out.pt = pt;
+    if (typeof o.q === 'string' && QID.has(o.q)) out.q = o.q;
+    out.qm = o.qm === 's' ? 's' : 'p';
+    return out;
+  }
+  function readStoredSnap() {
+    try { const raw = localStorage.getItem(ST_KEY); return raw ? cleanSnap(JSON.parse(raw)) : null; }
+    catch (e) { return null; }
+  }
+  function buildSnap() {
+    const pages = BOOK.pages || TOC.total || 207;
+    const snap = { v: S.view, p: clamp(Math.round(Number(S.page) || 1), 1, pages), sp: S.spread === 1 ? 1 : 2 };
+    let sidId = S.subject;
+    if (S.view === 'read') sidId = subjectOfPage(S.page) || S.subject;
+    else if (S.view === 'quiz' && S.part) sidId = S.part.split('#')[0];
+    const si = SUBJ_ORDER.indexOf(sidId);
+    snap.sid = si >= 0 ? si : 0;
+    let pt = 0;
+    if (S.view === 'quiz' && S.part) pt = parseInt(S.part.split('#')[1], 10) || 0;
+    else if (S.view === 'read' && PART_OF_PAGE[S.page]) pt = PART_OF_PAGE[S.page].part;
+    snap.pt = pt;
+    if (S.view === 'quiz' || S.view === 'wrong') {
+      const q = (S.problem && QID.has(S.problem)) ? S.problem : null;
+      if (q) { snap.q = q; snap.qm = views[q] === 'solved' ? 's' : 'p'; }
+    }
+    return snap;
+  }
+  function saveSnap() {
+    const snap = cleanSnap(buildSnap());
+    if (!snap) return;
+    lastSnap = snap;
+    try { localStorage.setItem(ST_KEY, JSON.stringify(snap)); } catch (e) { }
+  }
+  function restoreFromSnap() {
+    const snap = cleanSnap(lastSnap) || readStoredSnap();
+    if (!snap) return null;
+    lastSnap = snap;
+    const pages = BOOK.pages || TOC.total || 207;
+    if (snap.sid != null && SUBJ_ORDER[snap.sid]) S.subject = SUBJ_ORDER[snap.sid];
+    if (snap.p != null) S.page = clamp(snap.p, 1, pages);
+    S.prefSpread = snap.sp;
+    S.spread = spreadFor(S.prefSpread, stageWidth());
+    if (snap.v === 'read' && BOOK.doc) {
+      S.view = 'read';
+      S.page = clamp(snap.p || 1, 1, pages);
+      syncPageContext();
+      return { view: 'read' };
+    }
+    if (snap.v === 'quiz') {
+      const sid = snap.sid != null ? SUBJ_ORDER[snap.sid] : '';
+      const key = sid + '#' + snap.pt;
+      const part = PARTS[key];
+      if (part && part.problems.length) {
+        const q = (snap.q && part.problems.indexOf(snap.q) >= 0) ? snap.q : part.problems[0];
+        S.part = key; S.view = 'quiz'; S.subject = part.sid;
+        S.problem = q;
+        views = {}; if (snap.qm === 's') views[q] = 'solved';
+        partMap[part.sid] = part.no;
+        return { view: 'quiz', focusQ: q };
+      }
+    }
+    if (snap.v === 'wrong' || snap.v === 'set' || snap.v === 'lib') {
+      S.view = snap.v;
+      return { view: snap.v };
+    }
+    return null;
+  }
+
   function enterApp() {
     unlocked = true;
-    startIdleWatch();          // 잠금을 풀면 무조작 타이머 시작
+    autoLock = true;           // 잠금을 풀 때마다 자동 잠금은 무조건 ON으로 시작(저장하지 않음)
+    paintAutoLock();
     gateCloseField();
     setProgress(null, null);
     $('#gate').hidden = true;
     $('#bar').hidden = false;
     document.title = '검색';
-    S.view = 'read';           // 풀자마자 2쪽 펼침 이론 화면(p.1–2, 좁은 화면은 자동 1쪽)
-    S.page = clamp(S.page, 1, BOOK.pages);
     ytOverride = null;
+    /* 보던 위치(이론 쪽수 · 기출 문제) 이어보기 — 유효한 스냅샷이 있으면 그 화면으로 바로 복귀 */
+    const back = restoreFromSnap();
+    if (!back) { S.view = 'read'; S.page = clamp(S.page, 1, BOOK.pages); }   // 처음이면 p.1–2 이론 화면
+    startIdleWatch();          // ON이므로 무조작 타이머 시작(2분)
     render();
+    if (back && back.focusQ) {
+      requestAnimationFrame(() => { const el = document.getElementById('q-' + back.focusQ); if (el) el.scrollIntoView({ block: 'center' }); });
+    }
   }
 
   /* ─────────────────────── 메모리 지우기(잠그기) ─────────────────────── */
@@ -376,6 +472,7 @@
 
   function lockNow(reason) {
     if (!unlocked) return;
+    saveSnap();                // 위치만 기억 — 복호화 PDF·페이지 캐시·회독 기록은 아래에서 모두 비운다
     unlocked = false;
     stopIdleWatch();           // 잠금 화면으로 돌아가면 무조작 타이머 정지
     if (fsElement()) { try { const api = fsApi(); if (api.exit) api.exit.call(document); } catch (e) { } }
@@ -407,13 +504,16 @@
     console.log('[app] locked · memory cleared' + (reason === 'auto' ? ' (idle 2min)' : reason === 'hidden' ? ' (tab hidden)' : ''));
   }
 
-  /* ─────────────────── 2분 무조작 자동 잠금 ─────────────────── */
-  /* 잠금을 푼 뒤 2분 동안 마우스·터치·키보드·스크롤 움직임이 없으면 잠그기(lockNow)를 스스로 실행한다.
+  /* ─────────────────── 자동 잠금 ON/OFF · 2분 무조작 자동 잠금 ─────────────────── */
+  /* 잠금을 푼 뒤 autoLock이 ON이면 2분 동안 마우스·터치·키보드·스크롤 움직임이 없을 때 lockNow('auto')를 스스로 실행하고,
+     탭이 숨으면(visibilitychange) 바로 잠근다. OFF면 둘 다 멈춘다(집에서 영상 볼 때 잠기지 않게).
+     - autoLock 초기값은 항상 true — 열 때·새로고침 때·다시 풀 때마다 ON으로 시작하고 localStorage에 저장하지 않는다.
+     - OFF → ON으로 다시 켜면 그 시점부터 2분을 새로 센다.
      - 이벤트는 초당 1회만 타이머를 다시 걸도록 스로틀링한다(움직임 자체는 매번 기록).
-     - 브라우저가 백그라운드 탭의 setTimeout을 늦추므로 실제 시각(lastActiveAt)으로 다시 판정하고,
-       탭이 숨으면(visibilitychange) 바로 잠근다. */
+     - 브라우저가 백그라운드 탭의 setTimeout을 늦추므로 실제 시각(lastActiveAt)으로 다시 판정한다. */
   const IDLE_LOCK_MS = 120000;
   const ACTIVITY_EVENTS = ['mousemove', 'mousedown', 'pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll'];
+  let autoLock = true;       // 자동 잠금 ON/OFF(저장하지 않음 · 열 때마다 항상 ON)
   let lastActiveAt = 0;
   let idleTimer = null;
   let idleArmedAt = 0;
@@ -424,21 +524,38 @@
   }
   function idleCheck() {
     idleTimer = null;
-    if (!unlocked) return;
+    if (!unlocked || !autoLock) return;
     const idle = Date.now() - lastActiveAt;
     if (idle >= IDLE_LOCK_MS) { lockNow('auto'); return; }
     armIdleTimer(IDLE_LOCK_MS - idle);
   }
-  function startIdleWatch() { lastActiveAt = Date.now(); armIdleTimer(); }
+  function startIdleWatch() { lastActiveAt = Date.now(); if (autoLock) armIdleTimer(); }
   function stopIdleWatch() { if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; } }
   function noteActivity() {
-    if (!unlocked) return;
+    if (!unlocked || !autoLock) return;
     const now = Date.now();
     lastActiveAt = now;
     if (idleTimer && now - idleArmedAt < 1000) return;   // 잦은 움직임으로 타이머를 계속 새로 걸지 않는다
     armIdleTimer();
   }
-  function idleRecheck() { stopIdleWatch(); idleCheck(); }
+  function idleRecheck() { if (!unlocked || !autoLock) return; stopIdleWatch(); idleCheck(); }
+  function paintAutoLock() {
+    const b = $('#autoLockBtn'); if (!b) return;
+    b.classList.toggle('on', !!autoLock);
+    b.setAttribute('aria-checked', autoLock ? 'true' : 'false');
+    b.setAttribute('aria-label', autoLock ? '자동잠금 ON' : '자동잠금 OFF');
+    b.title = autoLock ? '자동 잠금 켜짐 · 2분 무조작·탭 숨김 시 잠그기 (누르면 끄기)' : '자동 잠금 꺼짐 · 잠기지 않음 (누르면 켜기 · 그 시점부터 2분)';
+    const st = $('#autoLockSt'); if (st) st.textContent = autoLock ? 'ON' : 'OFF';
+  }
+  function setAutoLock(on, quiet) {
+    autoLock = !!on;
+    paintAutoLock();
+    if (!unlocked) return;
+    if (autoLock) { stopIdleWatch(); lastActiveAt = Date.now(); armIdleTimer(); }   // 켜는 시점부터 2분 새로 카운트
+    else stopIdleWatch();
+    console.log('[app] autoLock ' + (autoLock ? 'on' : 'off'));
+    if (!quiet) toast(autoLock ? '자동잠금 켜짐 · 2분 무조작·탭 숨김 시 잠가요' : '자동잠금 꺼짐 · 잠그기 버튼은 그대로 동작해요');
+  }
 
   /* ── 페이지 그리기 (1·2쪽 펼침) ── */
   function visiblePages() {
@@ -959,6 +1076,7 @@
     };
     refreshCard(no);
     toast(kind === 'solved' ? `풀이 ${p.solvedLabel}부터 유튜브에서 재생` : `문제 ${p.startLabel}부터 유튜브에서 재생`);
+    saveSnap();
     if (!ytOn) { setYtOn(true); }
     else { shownYtSrc = ''; paintYt(); ytSync(true); }
   }
@@ -1180,9 +1298,9 @@
         <button type="button" class="btn" id="lockBtn2">🔒 잠그기</button>
       </div>
       <p class="lib-sub" style="font-size:12.5px;margin-top:16px;line-height:1.7">
-        회독 기록은 <b>이 탭 메모리에만</b> 저장됩니다(브라우저 저장소·서버 흔적 없음).
+        회독 기록은 <b>이 탭 메모리에만</b> 저장됩니다. 보던 위치(쪽수·문제 번호)만 <b>숫자·짧은 코드</b>로 기기에 기억해 이어보기에 씁니다.
         교재는 <b>암호화된 파일(book2025.enc)</b>로 앱에 들어 있고, 비밀번호를 넣어 연 PDF는 <b>이 탭 메모리</b>에만 유지됩니다.
-        잠그거나 탭을 닫으면 모두 지워집니다.</p>
+        잠그거나 탭을 닫으면 교재·회독 기록은 모두 지워지고 보던 위치만 남습니다.</p>
     </div>`;
   }
 
@@ -1200,6 +1318,7 @@
     else if (S.view === 'set') stage.innerHTML = viewSet();
     if (S.view !== 'read') window.scrollTo(0, 0);
     afterRender();
+    if (unlocked) saveSnap();     // 보던 위치 저장(이어보기)
   }
 
   function afterRender() {
@@ -1343,6 +1462,7 @@
     refreshCard(no);
     updateFilterCounts();
     updateAnsAllLabel();
+    saveSnap();
   }
   function toggleView(no) {
     if (!D.problems[no]) return;
@@ -1350,6 +1470,7 @@
     sSetJ('views', views);
     S.problem = no; sSet('problem', no);
     refreshCard(no);
+    saveSnap();
   }
   function toggleAns(no) {
     if (!D.problems[no]) return;
@@ -1599,6 +1720,7 @@
     $('#fsBtn').addEventListener('click', fsToggle);
     $('#wrongBtn').addEventListener('click', openWrong);
     $('#setBtnTop').addEventListener('click', openSet);
+    $('#autoLockBtn').addEventListener('click', () => setAutoLock(!autoLock));
     $('#ytClose').addEventListener('click', () => setYtOn(false));
     $('#ytModeBtn').addEventListener('click', toggleYtMode);
     $('#ytForm').addEventListener('submit', e => { e.preventDefault(); ytPlayManual($('#ytUrl').value); });
@@ -1624,8 +1746,8 @@
     /* 무조작 감지: 어디서든(캡처 단계) 움직임을 세고, 탭이 숨으면 즉시 잠근다 */
     ACTIVITY_EVENTS.forEach(ev => document.addEventListener(ev, noteActivity, { passive: true, capture: true }));
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') { if (unlocked) lockNow('hidden'); return; }
-      if (unlocked) idleRecheck();
+      if (document.visibilityState === 'hidden') { if (unlocked && autoLock) lockNow('hidden'); return; }
+      if (unlocked && autoLock) idleRecheck();
     });
 
     /* 영상 칸 경계선 끌기: 25~60% */
@@ -1672,6 +1794,8 @@
     ytTocOpen = true;
     S.filters = {};
     S.wrongFilter = 'tx';
+    autoLock = true;            // 처음 열었을 때는 무조건 ON
+    paintAutoLock();
     if (!ytKind) ytKind = 'cbt';
 
     bindStatic();
@@ -1708,6 +1832,8 @@
         barTitle: ($('#barTitle') || {}).textContent || '', barPg: ($('#barPg') || {}).textContent || '',
         rendered: sp ? (sp.dataset.rendered || '') : '',
         unlocked: unlocked, title: document.title, idleMs: IDLE_LOCK_MS, lastActiveAt: lastActiveAt,
+        autoLock: autoLock, snap: lastSnap ? Object.assign({}, lastSnap) : null,
+        stored: (() => { try { return localStorage.getItem(ST_KEY); } catch (e) { return null; } })(),
         gate: {
           hidden: $('#gate').hidden, nfOpen: nfOpen, inputHidden: $('#nfUnlock').hidden,
           busy: GATE.busy, phase: GATE.phase, err: GATE.err,

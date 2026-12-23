@@ -1,7 +1,7 @@
 /* 2025 전기기사 필기 치트키 · 영상 전자책 (ebook2027-pc 레이아웃 그대로)
    - 얇은 한 줄 상단 바 · 오른쪽 고정 목차 패널(6과목 단일 아코디언) · 유튜브 같이 보기 칸
    - PDF 1·2쪽 펼침 + 양옆 반투명 원형 ‹ / › · 소현쌤 기출 2단 컴팩트 카드 · 오답노트
-   - 첫 화면 404 Not Found 위장 잠금(404 더블클릭 → 비밀번호 칸) · 잠그기 · 10분·탭 숨김 자동 잠금
+   - 첫 화면 404 Not Found 위장 잠금(404 더블클릭 → 비밀번호 칸) · 잠그기 · 자동잠금 ON/OFF(2분 무조작·탭 숨김) · 보던 위치 이어보기
    애플 화이트(배경 #F2F2F7 · 순백 카드) + 다크 모드 */
 
 :root{
@@ -63,6 +63,27 @@ a{color:inherit}
 }
 .lock-btn svg{width:15px;height:15px;color:var(--coral2)}
 .lock-btn:hover{background:var(--pink2);border-color:var(--pink)}
+
+/* 자동잠금 ON/OFF 토글 (잠그기 옆 · 상단 바 한 줄) */
+.albtn{
+  display:inline-flex;align-items:center;gap:5px;margin-left:6px;height:32px;padding:0 10px;
+  border:1px solid var(--line);background:var(--card);color:var(--ink2);border-radius:999px;
+  font-size:12px;font-weight:800;line-height:1;white-space:nowrap;cursor:pointer;flex:0 0 auto;
+  box-shadow:0 1px 1px rgba(60,40,35,.04)
+}
+.albtn .al-dot{width:7px;height:7px;border-radius:50%;background:#C9C4C0;flex:0 0 auto}
+.albtn .al-tx{letter-spacing:-.02em}
+.albtn .al-st{
+  font-size:10.5px;font-weight:900;letter-spacing:.02em;line-height:1;padding:3px 6px;border-radius:999px;
+  background:var(--line2);color:var(--mut);font-variant-numeric:tabular-nums
+}
+.albtn:hover{background:var(--pink2);border-color:var(--pink)}
+.albtn.on{background:var(--pink2);border-color:var(--pink);color:var(--coral2)}
+.albtn.on .al-dot{background:var(--coral);box-shadow:0 0 0 3px rgba(200,90,83,.16)}
+.albtn.on .al-st{background:var(--coral);color:#fff}
+:root.dark .albtn.on{background:#2A2221;border-color:#4A3A38;color:#F0A9A2}
+:root.dark .albtn.on .al-st{background:var(--coral);color:#fff}
+.albtn:focus-visible{outline:2px solid var(--coral);outline-offset:2px}
 
 /* 유튜브 같이 보기 버튼 (오른쪽 바) */
 .ytbtn{
@@ -592,6 +613,11 @@ html:fullscreen body,html:-webkit-full-screen body{height:100%}
   .icon-btn svg{width:18px;height:18px}
   .ytbtn{height:30px;padding:0 7px}
   .ytbtn span{display:none}
+  /* 폰에서는 라벨을 줄이고 ON/OFF 상태만 작게 표시 */
+  .albtn{height:30px;margin-left:2px;padding:0 7px;gap:0}
+  .albtn .al-dot,.albtn .al-tx{display:none}
+  .albtn .al-st{padding:0;background:transparent;color:var(--mut);font-size:10.5px}
+  .albtn.on .al-st{background:transparent;color:var(--coral2)}
   .bar-title{padding:0 4px;gap:5px}
   .bar-title h1{font-size:14px}
   .barpg{font-size:10.5px;padding:0 6px}
